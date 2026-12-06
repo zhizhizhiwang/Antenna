@@ -1,0 +1,20 @@
+services:
+  relay:
+    image: ${ANTENNA_IMAGE:-ghcr.io/teamsegmentationfault/antenna:v0.3.0}
+    restart: unless-stopped
+    environment:
+      ANTENNA_TLS_MODE: proxy
+      ANTENNA_BASE_URL: ${ANTENNA_BASE_URL:?Set the public HTTPS origin}
+      ANTENNA_AGENT_TOKEN: ${ANTENNA_AGENT_TOKEN:?Set the agent credential}
+      ANTENNA_DEVICE_TOKEN: ${ANTENNA_DEVICE_TOKEN:?Set the device credential}
+      ANTENNA_DEVICE_ID: ${ANTENNA_DEVICE_ID:-board-demo}
+      ANTENNA_DEMO_PASSWORD: ${ANTENNA_DEMO_PASSWORD:-}
+      ANTENNA_WEBHOOK_URL: ${ANTENNA_WEBHOOK_URL:-}
+      ANTENNA_WEBHOOK_TOKEN: ${ANTENNA_WEBHOOK_TOKEN:-}
+    ports:
+      - "127.0.0.1:${ANTENNA_PORT:-18080}:8080"
+    volumes:
+      - relay-data:/var/lib/antenna
+
+volumes:
+  relay-data:

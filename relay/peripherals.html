@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peripheral configuration · Antenna</title>
+<style>
+:root{font-family:"Segoe UI",system-ui,sans-serif;color:#182422;background:#f6f8f7}body{margin:0}main{max-width:46rem;margin:3rem auto;padding:0 1.25rem}h1{font-size:2rem;margin:0 0 .4rem}p{line-height:1.5}section{background:white;border:1px solid #ced8d4;border-radius:.6rem;padding:1.25rem;margin:1rem 0}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #dfe6e3;text-align:left;padding:.75rem .3rem}th{font-size:.85rem}input{width:1.1rem;height:1.1rem}button{background:#195247;color:white;border:0;border-radius:.3rem;padding:.65rem 1rem;font:inherit;cursor:pointer}button:disabled{opacity:.42;cursor:default}code{overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>Peripheral configuration</h1><p><strong>{{.Device}}</strong> · {{if .Online}}Online{{else}}Offline{{end}}</p>
+<section><strong>{{.State}}</strong><p>Desired revision {{.Desired}} · {{if ge .Applied 0}}Confirmed revision {{.Applied}}{{else}}Awaiting first inventory{{end}}</p>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+{{if .Active}}<p>Active deployment <code>{{.Active}}</code>. Stop the application to edit the selection.</p>{{end}}
+{{if .CanStop}}<form method="post"><input type="hidden" name="csrf" value="{{.Token}}"><input type="hidden" name="action" value="stop"><input type="hidden" name="boot" value="{{.Boot}}"><input type="hidden" name="active" value="{{.Active}}"><input type="hidden" name="request_id" value="{{.RequestID}}"><button>Stop application</button></form>{{end}}</section>
+<section><form method="post"><input type="hidden" name="csrf" value="{{.Token}}"><input type="hidden" name="action" value="save"><input type="hidden" name="revision" value="{{.Desired}}">
+<table><thead><tr><th>Peripheral</th><th>Desired</th><th>Confirmed</th></tr></thead><tbody>
+{{range .Choices}}<tr><td><label for="{{.ID}}">{{.Label}}</label>{{if .Builtin}} <small>(built in)</small>{{else if not .Supported}} <small>(requires firmware support)</small>{{end}}</td>
+<td><input type="checkbox" id="{{.ID}}" name="peripheral" value="{{.ID}}" {{if .Desired}}checked{{end}} {{if or .Builtin (not .Supported) (not $.Editable)}}disabled{{end}}></td>
+<td>{{if lt $.Applied 0}}Unknown{{else if .Applied}}Enabled{{else}}Disabled{{end}}</td></tr>{{end}}
+</tbody></table><p><button {{if not .Editable}}disabled{{end}}>Save selection</button></p></form></section>
+</main></body></html>

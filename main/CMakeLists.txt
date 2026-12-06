@@ -1,0 +1,41 @@
+idf_component_register(SRCS station.c relay_transport.c device_protocol.c module_store.c module_diagnostics.c inventory.c status_led.c
+    PRIV_REQUIRES antenna_runtime esp_wifi esp_event esp_netif nvs_flash spi_flash esp_partition
+                  esp_psram esp_timer esp_hw_support esp_driver_rmt lwip mbedtls
+                  espressif__esp_websocket_client espressif__cjson)
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+
+set(ANTENNA_PROVISION "${PROJECT_DIR}/.local/run/provision.json" CACHE FILEPATH "Local device provisioning JSON")
+set(ANTENNA_RELAY_PROFILE "production" CACHE STRING "Firmware Relay profile (production or lan)")
+set(ANTENNA_RELAY_ENV "${PROJECT_DIR}/.local/production/relay.env" CACHE FILEPATH "Private production Relay settings")
+if(NOT ANTENNA_RELAY_PROFILE MATCHES "^(production|lan)$")
+    message(FATAL_ERROR "ANTENNA_RELAY_PROFILE must be production or lan")
+endif()
+set(provision_header "${CMAKE_CURRENT_BINARY_DIR}/private_provision.h")
+set(provision_dependencies "${PROJECT_DIR}/scripts/firmware-provision.py" "${PROJECT_DIR}/scripts/production_config.py")
+if(EXISTS "${ANTENNA_PROVISION}")
+    list(APPEND provision_dependencies "${ANTENNA_PROVISION}")
+elseif(ANTENNA_RELAY_PROFILE STREQUAL "production")
+    message(FATAL_ERROR "Production firmware needs a Wi-Fi JSON file at ANTENNA_PROVISION")
+endif()
+if(ANTENNA_RELAY_PROFILE STREQUAL "production")
+    if(NOT EXISTS "${ANTENNA_RELAY_ENV}")
+        message(FATAL_ERROR "Production firmware needs ANTENNA_DEVICE_ID and ANTENNA_DEVICE_TOKEN in ANTENNA_RELAY_ENV")
+    endif()
+    list(APPEND provision_dependencies "${ANTENNA_RELAY_ENV}")
+elseif(EXISTS "${ANTENNA_PROVISION}")
+    file(READ "${ANTENNA_PROVISION}" provision_json)
+    string(JSON ca_file ERROR_VARIABLE ca_error GET "${provision_json}" ca_file)
+    if(ca_error)
+        message(FATAL_ERROR "LAN provisioning JSON needs a ca_file")
+    endif()
+    get_filename_component(provision_dir "${ANTENNA_PROVISION}" DIRECTORY)
+    get_filename_component(ca_file "${ca_file}" ABSOLUTE BASE_DIR "${provision_dir}")
+    list(APPEND provision_dependencies "${ca_file}")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ANTENNA_PROVISION}")
+add_custom_command(OUTPUT "${provision_header}"
+    COMMAND "${PYTHON}" "${PROJECT_DIR}/scripts/firmware-provision.py" --profile "${ANTENNA_RELAY_PROFILE}"
+            --relay-env "${ANTENNA_RELAY_ENV}" "${ANTENNA_PROVISION}" "${provision_header}"
+    DEPENDS ${provision_dependencies} VERBATIM)
+set_property(SOURCE station.c relay_transport.c device_protocol.c APPEND PROPERTY OBJECT_DEPENDS "${provision_header}")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

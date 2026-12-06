@@ -1,0 +1,54 @@
+name: Module SDK
+on:
+  pull_request:
+    paths: ['sdk/**', 'sdk-archive/**', 'skills/**', 'scripts/local_setup.py', '.github/workflows/module-sdk.yml']
+  push:
+    branches: [main]
+    paths: ['sdk/**', 'sdk-archive/**', 'skills/**', 'scripts/local_setup.py', '.github/workflows/module-sdk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: espressif/esp-idf
+          ref: v6.1.1
+          path: idf
+          sparse-checkout: tools
+          persist-credentials: false
+      - name: Build the distributed SDK on Linux and macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export IDF_TOOLS_PATH="$RUNNER_TEMP/esp-tools"
+          python3 idf/tools/idf_tools.py install xtensa-esp-elf@esp-15.2.0_20251204
+          cc="$IDF_TOOLS_PATH/tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc"
+          "$cc" --version
+          python3 scripts/local_setup.py --package-only
+          python3 -m zipfile -e skills/platform/antenna-s3-build@3/antenna-sdk.zip "$RUNNER_TEMP/antenna-sdk"
+          cd "$RUNNER_TEMP/antenna-sdk"
+          python3 build.py --cc "$cc" --debug examples/button_rgb.c peripherals/st7789.c peripherals/cam12_probe.c peripherals/cam12_media.c peripherals/sg90.c peripherals/joystick.c
+      - name: Build the distributed SDK on native Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:IDF_TOOLS_PATH = Join-Path $env:RUNNER_TEMP 'esp-tools'
+          python idf/tools/idf_tools.py install xtensa-esp-elf@esp-15.2.0_20251204
+          $cc = Join-Path $env:IDF_TOOLS_PATH 'tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc.exe'
+          & $cc --version
+          python scripts/local_setup.py --package-only
+          $sdk = Join-Path $env:RUNNER_TEMP 'antenna-sdk'
+          python -m zipfile -e skills/platform/antenna-s3-build@3/antenna-sdk.zip $sdk
+          Set-Location -LiteralPath $sdk
+          python build.py --cc $cc --debug examples/button_rgb.c peripherals/st7789.c peripherals/cam12_probe.c peripherals/cam12_media.c peripherals/sg90.c peripherals/joystick.c
