@@ -5,4 +5,9 @@ team:
     name: zhizhizhiwang
     role: 项目管理者
     githubUsername: zhizhizhiwang
+  - name: 姚嘉铭
+    role: AI使用者
+    githubUsername: yiming564
+    avatarUrl: https://avatars.githubusercontent.com/u/78789251?v=4
+    id: 199eb900-41ac-499d-9c2a-583af6176573
 cover: https://raw.githubusercontent.com/zhizhizhiwang/Antenna/c11ce3901dc163a347b42c9bff791e493fc51dcb/cover.webp
